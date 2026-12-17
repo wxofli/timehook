@@ -1,0 +1,16 @@
+{
+  "name": "timehook",
+  "version": "0.1.0",
+  "description": "Let a coding agent send a one-shot message to its future self in the same session.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "bin": { "timehook": "./bin/timehook.mjs" },
+  "files": [
+    "bin/", "src/", "hosts/*/index.mjs", "hosts/*/README.md",
+    "hosts/pi/timehook.mjs", "hosts/opencode/plugin.mjs", "hosts/codex/session.mjs",
+    "SPEC.md", "PLAN.md"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs hosts/*/*.test.mjs"
+  }
+}

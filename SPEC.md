@@ -72,18 +72,20 @@ v0.1 不独立运行离线任务，不拉起已退出的宿主，不转投其他
 | 宿主 | 工具提示候选（验证后写入） | 接入时重点核对 |
 |---|---|---|
 | [Claude Code](https://code.claude.com/docs/en/scheduled-tasks) | 用 `CronCreate` 发一次性消息，`CronList` 查看，`CronDelete` 按 ID 取消。 | 原生队列低优先级、分钟精度。整点和半点可能提前最多 90 秒，严格下限应向后避开这些时刻。恢复会话时可能恢复未到期预约。 |
-| [Antigravity CLI](https://antigravity.google/docs/commands/schedule) | 用 `schedule` 的 `DurationSeconds` 和 `Prompt` 发一次性消息，`TimerCondition` 用 `never`；通过任务管理器查看、取消。 | 官方描述为高优先级通知。实测发送后能否在同一轮继续工作，以及到期是否抢占当前工作或用户消息。 |
-| [Codex CLI](https://developers.openai.com/codex/hooks) | 仅在适配器已注册时提示：用 `timehook({after: "5m", message: "…"})` 发送，按回执取消。 | 普通异步 Hook 不会启动空闲轮次。`Stop` 延续即将结束的轮次，不是定时唤醒，也不是用户主动中断。 |
+| [Antigravity CLI](./hosts/agy/README.md) | 用 `schedule` 的 `DurationSeconds` 和 `Prompt` 发一次性消息，`TimerCondition` 用 `never`；通过任务管理器查看、取消。 | 到期为高优先级通知。已测 stream-json 同轮继续、自动推理及取消；独立新轮和交互 UI 未验证，默认只预览。 |
+| [Pi](./hosts/pi/README.md) | 提供 `timehook`、`timehook_list`、`timehook_cancel`，用户可用 `/timehook` 管理。 | 扩展在空闲时发送可见的 custom 消息，触发下一轮；退出、重载、会话或分支切换会清空预约。 |
+| [OpenCode](./hosts/opencode/README.md) | 插件提供同名三个工具，发送独立的 synthetic 消息。 | 实验性。原生 TUI 隐藏 synthetic 正文，通过来源通知区分。服务端没有原子空闲入队，无法观察客户端未提交的输入。 |
+| [Codex CLI](./hosts/codex/README.md) | 在 `timehook codex` 的专属交互会话中注册同名三个工具，用户可用 `/list` 和 `/cancel ID` 管理。 | 仅限这个客户端创建的只读临时 Thread，不向普通 Codex TUI 注入。`Stop` 延续即将结束的轮次，不是定时唤醒，也不是用户主动中断。 |
 
-**Codex 待验证路径：** 在与原 TUI 共享的 [App Server](https://developers.openai.com/codex/app-server) 上，先用 `turn/start` 的 `input: []` 和独立 `toolOutput` 投递一条测试消息。验证原 Thread、原窗口可见、来源为工具输出，并测试用户抢先输入和中断。`turn/completed` 也可能表示中断，不能据此无条件启动下一轮。协议有此字段不代表端到端可用。
+**Codex 路径：** 在独占的 [App Server](https://developers.openai.com/codex/app-server) 连接上，对同一 Thread 使用 `turn/start` 的 `input: []` 和独立 `toolOutput`。`turn/completed` 也可能表示中断，不能据此无条件启动下一轮。共享 TUI 没有可验证的原子用户队列门控，故不接管已经打开的窗口。
 
 只有宿主能安全投递却缺少计时能力时，才由会话适配器计时。同一消息只走一条路径。不满足共同约定时说明缺口，不用阻塞式 `sleep`、模拟键盘输入、伪造用户消息或另起无头进程代替。
 
 ## 5. 安装与维护
 
-`npx timehook init` 是计划中的安装入口，不是常驻调度器。
+本地入口为 `node bin/timehook.mjs`。`doctor` 检查静态环境，`init` 和 `uninstall` 默认预览，显式指定宿主并加 `--yes` 才会写入。安装器不是常驻调度器。
 
-1. **检测。** 安装时检查宿主版本、工具开关和真正生效的用户级规则入口，例如 `CLAUDE.md`、[Codex 的 `AGENTS.md` 或优先加载的 `AGENTS.override.md`](https://developers.openai.com/codex/guides/agents-md)、agy 常驻规则。静态检测不等于运行验证；未验证的路径先提供原会话测试，不默认注入。
+1. **检测。** 检查宿主版本、已知禁用开关和用户规则路径。静态检测不等于运行验证；[实测记录](./PLAN.md) 仅适用于列明的版本和运行模式。其他版本须先本机实测再显式 `--verified`，该参数不覆盖已知禁用项。
 2. **注入。** 展示目标文件、作用范围、能力差异和变更预览。用户确认后写入第 2 节的标记块，只提示已验证可用的工具。不修改项目规则或审批权限。运行中工具不可用时不得声称已经排期。
 3. **更新与卸载。** 重复安装只更新该块，卸载只移除该块，保留块外内容。标记残缺或重复时停止写入。移除指令不等于取消宿主已有预约，应提示用户如何查看和取消。
 
