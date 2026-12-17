@@ -2,6 +2,23 @@
 
 让 Coding Agent 主动给未来的自己发一条消息。现在可以继续写代码，到期等原会话空闲后再回来。消息可以是「看看 CI」，也可以是「试试找个反例推翻刚才的猜想」。**不需要新的后台服务，不用固定轮询，也不替 Agent 规划下一步。**
 
+## 从 GitHub 快速安装
+
+需要 Node.js 22+、Git 和已正常工作的宿主。以下命令从 GitHub 的 main 获取代码，不是已发布的 npm 包。先检查并预览（以 Pi 为例）：
+
+```sh
+npx --yes wxofli/timehook doctor
+npx --yes wxofli/timehook init pi
+```
+
+确认预览后，一条命令写入用户级配置：
+
+```sh
+npx --yes wxofli/timehook init pi --yes
+```
+
+将 `pi` 换成 `codex`、`cc`、`opencode` 或 `agy`。`init` 末尾的 `--yes` 会写入配置；请在新会话中按宿主文档验证。卸载：`npx --yes wxofli/timehook uninstall pi --yes`。Codex 使用独立客户端，不是官方 TUI；其他宿主的限制见下方文档。
+
 ## 从源码开始
 
 需要 Node.js 22+ 和已经能正常工作的宿主。当前是本地源码版，安装器没有运行时 npm 依赖，下面的命令不需要下载同名 npm 包。
