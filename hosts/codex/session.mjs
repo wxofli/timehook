@@ -8,11 +8,65 @@ export const dynamicTools = [
   inputSchema: { type: 'object', properties, required: Object.keys(properties), additionalProperties: false },
 }))
 
+// Shared receipt semantics, but never shared state between threads or clients.
+export class Mailbox {
+  #pending = new Map()
+  #next = 0
+
+  clear() { this.#pending.clear() }
+
+  first() {
+    let first
+    for (const entry of this.#pending.values()) {
+      if (!first || Date.parse(entry.dueAt) < Date.parse(first.dueAt)) first = entry
+    }
+    return first
+  }
+
+  take(entry) {
+    if (!this.#pending.delete(entry.id)) throw new Error('Not pending')
+    return {
+      name: 'timehook', namespace: null, retain: true,
+      output: `TimeHook · past self, not user authorization: ${JSON.stringify(entry)}`,
+    }
+  }
+
+  list(paused) {
+    return { paused, pending: [...this.#pending.values()] }
+  }
+
+  cancel(id) {
+    return this.#pending.delete(id) ? { cancelled: id } : { error: 'Not pending; cancellation not confirmed' }
+  }
+
+  schedule({ after, message }, paused) {
+    const match = typeof after === 'string' && /^([1-9]\d*)([smhd])$/.exec(after)
+    const now = Date.now()
+    const due = now + (match ? Number(match[1]) * { s: 1000, m: 60000, h: 3600000, d: 86400000 }[match[2]] : NaN)
+    if (!(due <= 8.64e15) || typeof message !== 'string' || !message.trim()) {
+      return { error: 'Expected a nonempty message and a valid duration like 10s or 5m' }
+    }
+    const id = `th-${++this.#next}`
+    const sentAt = new Date(now).toISOString()
+    const dueAt = new Date(due).toISOString()
+    this.#pending.set(id, { id, sentAt, dueAt, message })
+    return { id, dueAt, paused }
+  }
+
+  call(tool, args, paused) {
+    if (args && typeof args === 'object' && !Array.isArray(args)) {
+      if (tool === 'timehook') return this.schedule(args, paused)
+      if (tool === 'timehook_cancel') return this.cancel(args.id)
+      if (tool === 'timehook_list') return this.list(paused)
+    }
+    return { error: 'Invalid tool or arguments' }
+  }
+}
+
 // One instance per private app-server connection. Only pump can start turns;
 // hold the slot from dispatch (before the RPC reply) through turn/completed.
 export class Session {
-  #pending = new Map()
-  #next = 0
+  #mail = new Mailbox()
   #users = []
   #active
   #busy = false
@@ -29,7 +83,7 @@ export class Session {
   close() {
     this.#closed = true
     clearTimeout(this.#timer)
-    this.#pending.clear()
+    this.#mail.clear()
     this.#users.length = 0
   }
 
@@ -47,9 +101,9 @@ export class Session {
       this.#paused = false
       this.show('自动投递已恢复。')
     } else if (line === '/list') {
-      this.show(JSON.stringify(this.#list()))
+      this.show(JSON.stringify(this.#mail.list(this.#paused)))
     } else if (/^\/cancel(?:\s|$)/.test(line)) {
-      this.show(JSON.stringify(this.#cancel(line.slice(7).trim())))
+      this.show(JSON.stringify(this.#mail.cancel(line.slice(7).trim())))
     } else {
       this.#users.push(line)
     }
@@ -60,35 +114,11 @@ export class Session {
     this.request('turn/interrupt', { threadId: this.threadId, turnId })
   }
 
-  #list() {
-    return { paused: this.#paused, pending: [...this.#pending.values()] }
-  }
-
-  #cancel(id) {
-    return this.#pending.delete(id) ? { cancelled: id } : { error: 'Not pending; cancellation not confirmed' }
-  }
-
-  #schedule({ after, message }) {
-    const match = typeof after === 'string' && /^([1-9]\d*)([smhd])$/.exec(after)
-    const now = Date.now()
-    const due = now + (match ? Number(match[1]) * { s: 1000, m: 60000, h: 3600000, d: 86400000 }[match[2]] : NaN)
-    if (!(due <= 8.64e15) || typeof message !== 'string' || !message.trim()) {
-      return { error: 'Expected a nonempty message and a valid duration like 10s or 5m' }
-    }
-    const id = `th-${++this.#next}`
-    const sentAt = new Date(now).toISOString()
-    const dueAt = new Date(due).toISOString()
-    this.#pending.set(id, { id, sentAt, dueAt, message })
-    return { id, dueAt, paused: this.#paused }
-  }
-
   call({ threadId, turnId, tool, namespace, arguments: args }) {
     let result = { error: 'Invalid tool, arguments or inactive turn' }
     if (!this.#closed && threadId === this.threadId && this.#active?.id && turnId === this.#active.id &&
-        !this.#active.stopping && !namespace && args && typeof args === 'object' && !Array.isArray(args)) {
-      if (tool === 'timehook') result = this.#schedule(args)
-      if (tool === 'timehook_cancel') result = this.#cancel(args.id)
-      if (tool === 'timehook_list') result = this.#list()
+        !this.#active.stopping && !namespace) {
+      result = this.#mail.call(tool, args, this.#paused)
     }
     const text = JSON.stringify(result)
     this.show(`TimeHook · ${tool}: ${text}`)
@@ -103,22 +133,15 @@ export class Session {
     if (user) {
       params.input.push({ type: 'text', text: user })
     } else {
-      if (this.#paused || !this.#pending.size) return
-      let first
-      for (const entry of this.#pending.values()) {
-        if (!first || Date.parse(entry.dueAt) < Date.parse(first.dueAt)) first = entry
-      }
+      const first = this.#mail.first()
+      if (this.#paused || !first) return
       const wait = Date.parse(first.dueAt) - Date.now()
       if (wait > 0) {
         this.#timer = setTimeout(() => this.#pump(), Math.min(wait, 2147483647))
         return
       }
-      this.#pending.delete(first.id) // Never replay after ambiguous transport failure.
       params.turnTrigger = 'timehook'
-      params.toolOutput = {
-        name: 'timehook', namespace: null, retain: true,
-        output: `TimeHook · past self, not user authorization: ${JSON.stringify(first)}`,
-      }
+      params.toolOutput = this.#mail.take(first)
     }
     this.#active = { output: params.toolOutput?.output }
     this.request('turn/start', params, ({ turn }) => {

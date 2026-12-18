@@ -42,6 +42,11 @@
 | [OpenCode 1.19.6](hosts/opencode/README.md) | `serve + attach`：同会话合成消息、来源通知和回复 `2d48e341`。修复用户插话竞争后再用真实 CLI + 模拟模型回归 `f0a2ed5f` | 未覆盖独立 TUI 的内嵌服务；无法严格原子检查客户端队列 |
 | [agy 1.5.32](hosts/agy/README.md) | `stream-json`：真实规则、`schedule`、到期推理、两条计时器与定向取消。测试网关仅为兼容移除 `thinkingConfig` | 同一 `result` 内多次推理，未证明用户轮结束后另起一轮；不默认启用 |
 
+### Codex 官方 TUI 补验（独立于上表）
+
+- macOS arm64 / Node 24.15.0 / Codex CLI 0.177.3，`python3 -I hosts/codex/verify-tui.py`：`timehook codex --tui` 启动官方 `--remote` 界面和独占 App Server。本地模拟 Responses，无真实模型。标识 `e2e9a49cf9`，同线程 7 轮：两条预约、同轮列出、后续取消第一条、第二条以独立 `function_call_output` 自动唤醒、再次列表为空；第三条忙时到期，Tab 用户消息先回复再唤醒。F2 可见来源及回执，主界面不显示独立输出正文。
+- 仅实验性新会话；不接管共享 TUI。客户端本地队列与提交没有原子屏障。审批转发、错误、中断、断连、过期检查竞态有离线覆盖；未验证真实审批、真实提供方或会话恢复。不要据此扩大 `init` 已验证版本范围。
+
 ### 主动性对照
 
 在受管环境提供 `TIMEHOOK_TEST_BASE_URL`（Responses 地址，含 `/v1`）、`TIMEHOOK_TEST_MODEL`、`TIMEHOOK_TEST_API_KEY`，在项目根运行 `python3 test/live/pi-behavior.py follow`，再加 `--instructions`。将 `follow` 分别替换为 `explore`、`now`。每次启动独立 Pi RPC 会话，同一模型、工具和用户需求；只有实验组保留常驻指令。每次均会消耗模型额度。

@@ -20,7 +20,8 @@ function show(line) {
 }
 
 async function launch(args) {
-  if (args.length) throw new Error('用法：timehook codex（不接受参数）')
+  if (args.length === 1 && args[0] === '--tui') return (await import('./tui.mjs')).launchTui()
+  if (args.length) throw new Error('用法：timehook codex [--tui]（不接受参数透传）')
   const child = spawn('codex', ['app-server', '--stdio'], { stdio: ['pipe', 'pipe', 'inherit'] })
   const server = createInterface({ input: child.stdout })
   let terminal, session, closing, sequence = 0
@@ -97,6 +98,6 @@ async function launch(args) {
 
 export default {
   binary: 'codex', rules, ruleCandidates, launch,
-  hint: '仅在 timehook codex 客户端已提供工具时，用 timehook({after:"5m",message:"…"}) 发送，timehook_list({}) 查看，timehook_cancel({id:"回执ID"}) 取消；普通 Codex 不支持。',
-  notes: '需显式启动 timehook codex：独立行式客户端，非官方 TUI；只读沙箱，不批准请求。退出丢弃预约，中断暂停自动投递。依赖实验性 App Server 和支持独立工具输出的模型提供方。',
+  hint: '仅在 timehook codex 或 timehook codex --tui 实际提供工具时，用 timehook({after:"5m",message:"…"}) 发送，timehook_list({}) 查看，timehook_cancel({id:"回执ID"}) 取消。回复自发工具输出时注明 TimeHook 来源。普通 codex 不会因这段规则获得工具。',
+  notes: '这里只装规则。timehook codex 是独立行式客户端（只读、不批准请求、中断暂停）；timehook codex --tui 是官方 TUI 实验桥（仅 0.177.3 新会话，本地模拟模型验证，沿用宿主权限，中断清空）。均需实验性 App Server 和支持独立工具输出的提供方，退出丢弃预约。',
 }

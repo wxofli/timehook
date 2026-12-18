@@ -12,7 +12,8 @@ const usage = `TimeHook · 给未来的自己发消息
   timehook doctor [hosts...] [--json]         检查客户端、规则和已安装文件
   timehook init [hosts...] [--yes]            预览；指定宿主和 --yes 后写入
   timehook uninstall [hosts...] [--yes]       预览或移除；不取消已排期消息
-  timehook codex                              启动专属 Codex 交互会话
+  timehook codex                              独立行式客户端（非官方 TUI）
+  timehook codex --tui                        启动官方 TUI + 私有桥（实验性，0.177.3）
 
 宿主：codex、pi、cc (claude)、opencode、agy。
 未验证的版本不默认启用。仅当本机已验证原会话唤醒时，使用 init <host> --verified --yes。

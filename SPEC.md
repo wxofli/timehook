@@ -75,7 +75,7 @@ v0.1 不独立运行离线任务，不拉起已退出的宿主，不转投其他
 | [Antigravity CLI](./hosts/agy/README.md) | 用 `schedule` 的 `DurationSeconds` 和 `Prompt` 发一次性消息，`TimerCondition` 用 `never`；通过任务管理器查看、取消。 | 到期为高优先级通知。已测 stream-json 同轮继续、自动推理及取消；独立新轮和交互 UI 未验证，默认只预览。 |
 | [Pi](./hosts/pi/README.md) | 提供 `timehook`、`timehook_list`、`timehook_cancel`，用户可用 `/timehook` 管理。 | 扩展在空闲时发送可见的 custom 消息，触发下一轮；退出、重载、会话或分支切换会清空预约。 |
 | [OpenCode](./hosts/opencode/README.md) | 插件提供同名三个工具，发送独立的 synthetic 消息。 | 实验性。原生 TUI 隐藏 synthetic 正文，通过来源通知区分。服务端没有原子空闲入队，无法观察客户端未提交的输入。 |
-| [Codex CLI](./hosts/codex/README.md) | 在 `timehook codex` 的专属交互会话中注册同名三个工具，用户可用 `/list` 和 `/cancel ID` 管理。 | 仅限这个客户端创建的只读临时 Thread，不向普通 Codex TUI 注入。`Stop` 延续即将结束的轮次，不是定时唤醒，也不是用户主动中断。 |
+| [Codex CLI](./hosts/codex/README.md) | `timehook codex` 为专属行式客户端；`timehook codex --tui` 为官方 TUI 实验桥。都在新线程注册三个工具。 | 仅独占连接。官方 TUI 0.177.3 用本地模拟模型验证，F2 显示来源；用户队列检查非原子，切换、中断清空。普通 `codex` 不注入。 |
 
 **Codex 路径：** 在独占的 [App Server](https://developers.openai.com/codex/app-server) 连接上，对同一 Thread 使用 `turn/start` 的 `input: []` 和独立 `toolOutput`。`turn/completed` 也可能表示中断，不能据此无条件启动下一轮。共享 TUI 没有可验证的原子用户队列门控，故不接管已经打开的窗口。
 

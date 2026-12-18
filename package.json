@@ -8,6 +8,7 @@
   "files": [
     "bin/", "src/", "hosts/*/index.mjs", "hosts/*/README.md",
     "hosts/pi/timehook.mjs", "hosts/opencode/plugin.mjs", "hosts/codex/session.mjs",
+    "hosts/codex/tui.mjs", "hosts/codex/bridge.mjs", "hosts/codex/socket.mjs",
     "SPEC.md", "PLAN.md"
   ],
   "scripts": {
